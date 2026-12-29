@@ -1,0 +1,13 @@
+{
+  "name": "local-notepad-sync",
+  "version": "1.0.0",
+  "description": "Zero-knowledge self-hosted Node.js + SQLite server for multi-device team notepad sync",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

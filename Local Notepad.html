@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Local Notepad</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#faf8f4;--card:#fff;--ink:#1f1d1a;--mute:#7a746b;--line:#e4dfd6;--acc:#c2410c;--accink:#fff;--ok:#15803d;--warn:#b45309;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171614;--card:#201f1c;--ink:#ece8e1;--mute:#9a9388;--line:#35322d;--acc:#fb923c;--accink:#1a1008;--ok:#4ade80;--warn:#fbbf24;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171614;--card:#201f1c;--ink:#ece8e1;--mute:#9a9388;--line:#35322d;--acc:#fb923c;--accink:#1a1008;--ok:#4ade80;--warn:#fbbf24;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--card)}
+h1{font-size:17px;margin:0 8px 0 0}
+button,input{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.p{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+input{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:0}
+input:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:-1px}
+.chip{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+.sync{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--bg)}
+.sync.ok{color:var(--ok);border-color:var(--ok)}
+.sync.busy{color:var(--warn);border-color:var(--warn)}
+.sync.off{color:var(--mute)}
+.tabs{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.tabs button{border:0;border-radius:0;padding:5px 12px;font-size:14px}
+.tabs button.on{background:var(--acc);color:var(--accink)}
+.sp{flex:1}
+main{flex:1;display:flex;flex-direction:column;min-height:0}
+textarea{flex:1;width:100%;border:0;resize:none;padding:18px;background:var(--bg);color:var(--ink);font:16px/1.6 ui-monospace,Menlo,Consolas,monospace}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 16px;border-top:1px solid var(--line);background:var(--card);font-size:14px;color:var(--mute)}
+.lock{margin:16px auto;max-width:360px;width:90%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;text-align:center}
+.lock input{width:100%;margin:10px 0}
+.lock p{color:var(--mute);font-size:13px;margin:0}
+.err{color:#dc2626;min-height:22px;font-size:14px}
+.list{display:flex;gap:6px;flex-wrap:wrap}
+.list button{font-size:13px;padding:2px 10px;border-radius:999px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.list button.on{border-color:var(--acc);color:var(--acc)}
+.badge{font-size:11px;padding:1px 6px;border-radius:999px;border:1px solid var(--line);margin-right:4px;font-family:system-ui,sans-serif}
+.badge.team{color:var(--acc);border-color:var(--acc)}
+.badge.active{color:#16a34a;border-color:#16a34a}
+.badge.inactive{color:var(--mute);border-color:var(--line)}
+.notif-badge{background:#dc2626;color:#fff;font-size:11px;padding:1px 6px;border-radius:999px;margin-left:4px;font-weight:600}
+#teamSelect{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+#adminModal{display:flex;position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.45);align-items:center;justify-content:center;padding:16px}
+#adminModal[hidden]{display:none}
+.admin-card{width:min(520px,100%);max-height:85vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.admin-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px}
+.admin-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.admin-form input,.admin-form select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+#auth{display:none;position:fixed;inset:0;z-index:5;background:var(--bg);align-items:center;justify-content:center;overflow:auto}
+body:not(.in) #auth{display:flex}
+body:not(.in) header,body:not(.in) main,body:not(.in) .bar{display:none}
+.lnk{border:0;background:none;color:var(--mute);font-size:13px;text-decoration:underline;padding:2px;margin-top:10px}
+.srch{position:relative}
+#res{position:absolute;top:100%;right:0;margin-top:4px;width:min(340px,calc(100vw - 32px));max-height:60vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;z-index:4;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+#res button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 12px}
+#res small{display:block;color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="auth"><div class="lock" id="authbox"></div></div>
+<header>
+  <h1>📝 Notepad</h1>
+  <button type="button" class="chip" id="who" title="Profile & @tag"></button>
+  <div class="tabs" role="tablist">
+    <button type="button" id="tabPersonal" class="on">Personal</button>
+    <button type="button" id="tabTeam">Team</button>
+  </div>
+  <select id="teamSelect" hidden aria-label="Select team"></select>
+  <button type="button" id="createTeamBtn" hidden>+ Team</button>
+  <button type="button" id="inviteTeamBtn" hidden>Invite</button>
+  <input class="chip" id="idchip" maxlength="40" size="12" spellcheck="false" aria-label="Notepad ID" title="Click to edit the notepad ID">
+  <button type="button" id="copy">Copy link</button>
+  <span class="sync off" id="syncBadge">Offline</span>
+  <span class="sp"></span>
+  <span class="srch"><input id="name" placeholder="Search notes or open by name" size="22" maxlength="40" autocomplete="off"><div id="res" hidden></div></span>
+  <button type="button" id="go">Go</button>
+  <button type="button" class="p" id="new">New notepad</button>
+  <button type="button" id="syncBtn">Sync</button>
+  <button type="button" id="notifBtn">🔔<span class="notif-badge" id="notifCount" hidden>0</span></button>
+  <button type="button" id="adminBtn" hidden>Admin</button>
+  <button type="button" id="logout">Log out</button>
+</header>
+<div id="adminModal" hidden></div>
+<main id="main"></main>
+<div class="bar" id="bar">
+  <span id="status"></span>
+  <span class="sp"></span>
+  <span id="passControls">
+    <input id="pass" type="password" placeholder="Set passcode" size="14" autocomplete="new-password">
+    <button type="button" id="setp">Set passcode</button>
+    <button type="button" id="rmp" hidden>Remove passcode</button>
+  </span>
+  <button type="button" id="teamLockBtn" hidden>Lock Team</button>
+  <button type="button" id="delBtn">Delete</button>
+</div>
+<div class="bar">
+  <span id="listLabel">Notepads:</span>
+  <div class="tabs" id="listFilterTabs" role="tablist" aria-label="Filter notepads">
+    <button type="button" data-filter="all" class="on">All</button>
+    <button type="button" data-filter="personal">Personal</button>
+    <button type="button" data-filter="team">Team</button>
+  </div>
+  <div class="list" id="list"></div>
+</div>
+
+<script>
+(function(){
+var RESERVED=/^(settings|sidebar|customize|upgrade|downloads|comment-.*)$/;
+var MAXLEN=300000,MAXNOTES=200,IDLE=10*60*1000,PBKDF2_ITERS=600000;
+var enc=new TextEncoder(),dec=new TextDecoder(),$=function(i){return document.getElementById(i)};
+var notesDB,S=null,scope="personal",curTeamId=null,listFilter="all",cur=null,nk=null,nsalt=null,teamPass=null,timer=null,idle=null,chain=Promise.resolve();
+
+function rand(n){return crypto.getRandomValues(new Uint8Array(n))}
+function b64(u){
+  var out="",i=0,chunk=8192;
+  for(;i<u.length;i+=chunk){out+=String.fromCharCode.apply(null,u.subarray(i,i+chunk))}
+  return btoa(out);
+}
+function unb64(s){
+  var bin=atob(s),u=new Uint8Array(bin.length),i=0;
+  for(;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  return u;
+}
+function rid(){var c="abcdefghjkmnpqrstuvwxyz23456789",s="";rand(8).forEach(function(x){s+=c[x%c.length]});return s}
+function clean(v){return v.trim().toLowerCase().replace(/\s+/g,"-").replace(/[^a-z0-9-]/g,"")}
+function st(t){$("status").textContent=t}
+function setSync(state,label){
+  var b=$("syncBadge");
+  b.className="sync "+state;
+  b.textContent=label;
+}
+function el(tag,attrs,children){
+  var n=document.createElement(tag);
+  if(attrs)Object.keys(attrs).forEach(function(k){
+    if(k==="text")n.textContent=attrs[k];
+    else if(k==="class")n.className=attrs[k];
+    else if(k==="style")n.style.cssText=attrs[k];
+    else n.setAttribute(k,attrs[k]);
+  });
+  if(children)children.forEach(function(c){if(c)n.appendChild(typeof c==="string"?document.createTextNode(c):c)});
+  return n;
+}
+
+/* ---- IndexedDB local cache ---- */
+function openDB(name,stores){return new Promise(function(ok,no){var r=indexedDB.open(name,1);r.onupgradeneeded=function(){stores.forEach(function(s){if(!r.result.objectStoreNames.contains(s))r.result.createObjectStore(s,{keyPath:"_id"})})};r.onsuccess=function(){ok(r.result)};r.onerror=function(){no(r.error)}})}
+function coll(db,name){
+  function run(mode,fn){return new Promise(function(ok,no){var t=db.transaction(name,mode),q=fn(t.objectStore(name));t.oncomplete=function(){ok(q&&q.result)};t.onerror=t.onabort=function(){no(t.error)}})}
+  return{
+    get:function(id){return run("readonly",function(s){return s.get(id)})},
+    put:function(d){return run("readwrite",function(s){return s.put(d)})},
+    del:function(id){return run("readwrite",function(s){return s.delete(id)})},
+    find:function(p){return run("readonly",function(s){return s.getAll(IDBKeyRange.bound(p,p+"\uffff"))})}
+  };
+}
+
+/* ---- Crypto: PBKDF2-SHA256 (600,000 iters) + HKDF-SHA256 key separation + AES-GCM-256 ---- */
+async function pbkdf2Bits(password,salt){
+  var base=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt:salt,iterations:PBKDF2_ITERS,hash:"SHA-256"},base,256));
+}
+async function hkdfKey(masterBytes,info,usage){
+  var ikm=await crypto.subtle.importKey("raw",masterBytes,"HKDF",false,["deriveBits","deriveKey"]);
+  if(usage==="auth"){
+    var bits=await crypto.subtle.deriveBits({name:"HKDF",hash:"SHA-256",salt:new Uint8Array(32),info:enc.encode(info)},ikm,256);
+    return b64(new Uint8Array(bits));
+  }
+  return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:new Uint8Array(32),info:enc.encode(info)},ikm,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+async function deriveAuthVerifier(username,password){
+  var authSalt=new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode("np-auth-v1|"+username))).slice(0,16);
+  var master=await pbkdf2Bits(password,authSalt);
+  return hkdfKey(master,"np-auth-key","auth");
+}
+async function deriveEncKey(password,encSalt){
+  var master=await pbkdf2Bits(password,encSalt);
+  return hkdfKey(master,"np-enc-key","enc");
+}
+async function derivePassKey(passphrase,salt){
+  var master=await pbkdf2Bits(passphrase,salt);
+  return hkdfKey(master,"np-pass-key","enc");
+}
+
+function aad(sc,id){return enc.encode((sc==="team"?"team":S.id)+"|"+id)}
+async function sealWithKey(key,obj,sc,id){
+  var iv=rand(12);
+  var ct=await crypto.subtle.encrypt({name:"AES-GCM",iv:iv,additionalData:aad(sc,id)},key,enc.encode(JSON.stringify(obj)));
+  return{iv:b64(iv),ct:b64(new Uint8Array(ct))}
+}
+async function unsealWithKey(key,ivB64,ctB64,sc,id){
+  var pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(ivB64),additionalData:aad(sc,id)},key,unb64(ctB64));
+  return JSON.parse(dec.decode(pt));
+}
+
+/* ---- API client ---- */
+async function api(path,opts){
+  var o=opts||{};
+  o.credentials="same-origin";
+  o.headers=Object.assign({"Content-Type":"application/json"},o.headers||{});
+  var res=await fetch(path,o);
+  var data=null;
+  try{data=await res.json()}catch(e){}
+  if(!res.ok){
+    var err=new Error((data&&data.error)||("HTTP "+res.status));
+    err.status=res.status;
+    throw err;
+  }
+  return data;
+}
+
+/* ---- Auth UI ---- */
+function authBox(nodes){
+  var box=$("authbox");
+  box.replaceChildren(el("div",{style:"font-size:32px",text:"📝"}));
+  nodes.forEach(function(n){if(n)box.appendChild(n)});
+}
+function onEnter(id,fn){$(id).onkeydown=function(e){if(e.key==="Enter")fn()}}
+function showAuth(){
+  document.body.classList.remove("in");
+  authBox([
+    el("strong",{text:"Sign in or create account"}),
+    el("input",{id:"au",type:"text",placeholder:"Username (3–24 chars)",maxlength:"24",autocomplete:"username",autocapitalize:"none",spellcheck:"false"}),
+    el("input",{id:"ap",type:"password",placeholder:"Password (8+ chars)",autocomplete:"current-password"}),
+    el("div",{class:"err",id:"aerr"}),
+    el("div",{style:"display:flex;gap:8px;justify-content:center;margin-top:6px"},[
+      el("button",{class:"p",id:"loginBtn",type:"button",text:"Log in"}),
+      el("button",{id:"regBtn",type:"button",text:"Register"})
+    ]),
+    el("p",{style:"margin-top:12px",text:"Zero-knowledge: your encryption key is derived in your browser and never leaves it."})
+  ]);
+  $("au").focus();
+  onEnter("au",function(){$("ap").focus()});
+  onEnter("ap",function(){$("loginBtn").click()});
+
+  async function submitAuth(isReg){
+    var e=$("aerr"),raw=$("au").value.trim().toLowerCase(),p=$("ap").value;
+    if(!/^[a-z0-9._-]{3,24}$/.test(raw)){e.textContent="Use 3–24 letters, numbers, dot, dash or underscore.";return}
+    if(p.length<8){e.textContent="Password needs 8+ characters.";return}
+    e.textContent="Deriving keys…";
+    try{
+      var authVerifier=await deriveAuthVerifier(raw,p);
+      var res;
+      if(isReg){
+        var encSalt=b64(rand(16));
+        res=await api("/api/register",{method:"POST",body:JSON.stringify({username:raw,authVerifier:authVerifier,encSalt:encSalt})});
+      }else{
+        res=await api("/api/login",{method:"POST",body:JSON.stringify({username:raw,authVerifier:authVerifier})});
+      }
+      var saltBytes=unb64(res.user.encSalt);
+      var encKey=await deriveEncKey(p,saltBytes);
+      await begin(res.user,encKey,isReg?"Account created":"");
+    }catch(x){
+      e.textContent=x.message||"Authentication failed.";
+    }
+  }
+  $("loginBtn").onclick=function(){submitAuth(false)};
+  $("regBtn").onclick=function(){submitAuth(true)};
+}
+
+function updateWho(){
+  if(!S)return;
+  $("who").textContent="👤 "+S.id+(S.tag?" (@"+S.tag+")":" (Set @tag)");
+}
+
+function updateTeamUI(){
+  if(!S)return;
+  var canLead=S.role==="admin"||S.role==="team_leader";
+  $("createTeamBtn").hidden=!canLead;
+  var sel=$("teamSelect");
+  sel.replaceChildren();
+  var teams=S.teams||[];
+  if(!teams.length){
+    curTeamId=null;
+    sel.appendChild(el("option",{value:"",text:"No teams"}));
+  }else{
+    if(!curTeamId||!teams.some(function(t){return t.id===curTeamId})){
+      curTeamId=teams[0].id;
+    }
+    teams.forEach(function(t){
+      sel.appendChild(el("option",{value:t.id,text:t.name}));
+    });
+    sel.value=curTeamId;
+  }
+  sel.hidden=scope!=="team";
+  var curTeam=teams.find(function(t){return t.id===curTeamId});
+  var canInvite=scope==="team"&&curTeam&&(S.role==="admin"||curTeam.leaderId===S.userId);
+  $("inviteTeamBtn").hidden=!canInvite;
+}
+
+async function loadTeams(){
+  if(!S)return;
+  try{
+    var data=await api("/api/teams",{method:"GET"});
+    S.teams=data.teams||[];
+  }catch(e){
+    S.teams=S.teams||[];
+  }
+  updateTeamUI();
+}
+
+async function loadNotifications(){
+  if(!S)return;
+  try{
+    var data=await api("/api/notifications",{method:"GET"});
+    S.notifications=data.notifications||[];
+  }catch(e){
+    S.notifications=S.notifications||[];
+  }
+  var n=(S.notifications||[]).length;
+  $("notifCount").textContent=String(n);
+  $("notifCount").hidden=n===0;
+}
+
+async function begin(user,encKey,msg){
+  S={id:user.username,userId:user.id,tag:user.tag||null,dek:encKey,role:user.role||"user",teams:[],notifications:[]};
+  document.body.classList.add("in");
+  $("authbox").replaceChildren();
+  updateWho();
+  $("adminBtn").hidden=S.role!=="admin";
+  poke();
+  await Promise.all([loadTeams(),loadNotifications()]);
+  await syncFromServer();
+  await open();
+  if(msg)st(msg);
+}
+
+async function lockApp(){
+  clearTimeout(timer);clearTimeout(idle);
+  try{await save()}catch(e){}
+  try{await api("/api/logout",{method:"POST",body:"{}"})}catch(e){}
+  S=null;cur=null;curTeamId=null;nk=null;nsalt=null;teamPass=null;
+  $("adminBtn").hidden=true;
+  $("createTeamBtn").hidden=true;
+  $("inviteTeamBtn").hidden=true;
+  $("teamSelect").hidden=true;
+  $("notifCount").hidden=true;
+  $("adminModal").hidden=true;$("adminModal").replaceChildren();
+  $("main").replaceChildren();$("list").replaceChildren();$("res").hidden=true;$("name").value="";$("pass").value="";
+  showAuth();
+}
+function poke(){clearTimeout(idle);if(S)idle=setTimeout(lockApp,IDLE)}
+["keydown","pointerdown","input"].forEach(function(ev){document.addEventListener(ev,poke,true)});
+
+/* ---- Sync ---- */
+function noteKey(sc,id,tid){
+  if(sc==="team")return "team|"+(tid||curTeamId||"default")+"|"+id;
+  return S.id+"|"+id;
+}
+async function syncFromServer(){
+  if(!S)return;
+  if(scope==="team"&&!curTeamId){setSync("off","No team");return}
+  setSync("busy","Syncing…");
+  try{
+    var url="/api/notes?scope="+encodeURIComponent(scope);
+    if(scope==="team"&&curTeamId)url+="&teamId="+encodeURIComponent(curTeamId);
+    var data=await api(url,{method:"GET"});
+    var serverNotes=data.notes||[];
+    for(var i=0;i<serverNotes.length;i++){
+      var sn=serverNotes[i];
+      await notesDB.put({
+        _id:noteKey(sn.scope,sn.id,sn.teamId),
+        id:sn.id,
+        scope:sn.scope,
+        teamId:sn.teamId||null,
+        userId:sn.userId,
+        ct:sn.ciphertext,
+        iv:sn.iv,
+        salt:sn.salt||null,
+        version:sn.version||1,
+        updated:sn.updatedAt||Date.now()
+      });
+    }
+    setSync("ok","Synced");
+  }catch(e){
+    setSync("off","Offline");
+  }
+}
+
+/* ---- Notes & UI ---- */
+function bar(){
+  $("bar").style.visibility="visible";
+  var isTeam=scope==="team";
+  $("passControls").hidden=isTeam;
+  $("teamLockBtn").hidden=!isTeam||!teamPass;
+  if(!isTeam){
+    $("rmp").hidden=!nk;
+    $("setp").textContent=nk?"Change passcode":"Set passcode";
+    $("pass").placeholder=nk?"New passcode":"Set passcode";
+  }
+}
+function editor(text){
+  var ta=el("textarea",{id:"t",maxlength:String(MAXLEN),placeholder:scope==="team"?"Shared team note (encrypted with Team Passphrase)…":"Start typing… saved & synced encrypted.",spellcheck:"false"});
+  ta.value=typeof text==="string"?text:"";
+  ta.addEventListener("input",queue);
+  $("main").replaceChildren(ta);
+  ta.focus();bar();
+}
+function queue(){st("Typing…");clearTimeout(timer);timer=setTimeout(save,600)}
+function save(){chain=chain.then(doSave).catch(function(){st("Couldn’t save.")});return chain}
+
+async function doSave(){
+  if(!$("t")||!S)return;
+  if(scope==="team"&&(!teamPass||!curTeamId))return;
+  var id=cur,k=noteKey(scope,id,curTeamId),text=$("t").value,old=await notesDB.get(k);
+  if(!text&&!old&&!nk)return;
+
+  var payload,sl,saltB64=null;
+  if(scope==="team"){
+    var tSalt=rand(16);
+    saltB64=b64(tSalt);
+    var tKey=await derivePassKey(teamPass,tSalt);
+    sl=await sealWithKey(tKey,{p:0,text:text},"team",id);
+  }else{
+    if(nk){
+      var iv2=rand(12),ct2=await crypto.subtle.encrypt({name:"AES-GCM",iv:iv2,additionalData:aad("personal",id)},nk,enc.encode(text));
+      payload={p:1,v:2,salt:b64(nsalt),iv:b64(iv2),ct:b64(new Uint8Array(ct2))};
+    }else{
+      payload={p:0,text:text};
+    }
+    sl=await sealWithKey(S.dek,payload,"personal",id);
+  }
+
+  var nextVer=old&&old.version?old.version+1:1;
+  var now=Date.now();
+  var rec={_id:k,id:id,scope:scope,teamId:scope==="team"?curTeamId:null,ct:sl.ct,iv:sl.iv,salt:saltB64,version:nextVer,updated:now};
+  await notesDB.put(rec);
+
+  setSync("busy","Syncing…");
+  try{
+    var putBody={scope:scope,ciphertext:sl.ct,iv:sl.iv,salt:saltB64,version:old?old.version:0,updatedAt:now};
+    if(scope==="team"&&curTeamId)putBody.teamId=curTeamId;
+    var res=await api("/api/notes/"+encodeURIComponent(id),{
+      method:"PUT",
+      body:JSON.stringify(putBody)
+    });
+    if(res&&res.note){
+      rec.version=res.note.version;
+      rec.updated=res.note.updatedAt;
+      await notesDB.put(rec);
+    }
+    setSync("ok","Synced");
+    st("Saved & synced · "+new Date().toLocaleTimeString());
+  }catch(e){
+    setSync("off","Offline");
+    st("Saved locally (offline)");
+  }
+  renderList();
+}
+
+function teamPassScreen(){
+  $("bar").style.visibility="hidden";
+  $("main").replaceChildren(el("div",{class:"lock"},[
+    el("div",{style:"font-size:32px",text:"👥"}),
+    el("strong",{text:"Enter Team Passphrase"}),
+    el("p",{style:"margin-top:6px",text:"Team notes are end-to-end encrypted with a shared Team Passphrase."}),
+    el("input",{id:"tp",type:"password",placeholder:"Team Passphrase",autocomplete:"off"}),
+    el("div",{class:"err",id:"err"}),
+    el("button",{class:"p",id:"tunlock",type:"button",text:"Unlock Team Notes"})
+  ]));
+  var go=async function(){
+    var v=$("tp").value;
+    if(v.length<4){$("err").textContent="Passphrase needs 4+ characters.";return}
+    teamPass=v;
+    await open();
+  };
+  $("tunlock").onclick=go;
+  $("tp").onkeydown=function(e){if(e.key==="Enter")go()};
+  $("tp").focus();
+}
+
+function lockScreen(p){
+  $("bar").style.visibility="hidden";var id=cur;
+  $("main").replaceChildren(el("div",{class:"lock"},[
+    el("div",{style:"font-size:32px",text:"🔒"}),
+    el("strong",{text:"This notepad is protected"}),
+    el("input",{id:"up",type:"password",placeholder:"Enter passcode",autocomplete:"current-password"}),
+    el("div",{class:"err",id:"err"}),
+    el("button",{class:"p",id:"unlock",type:"button",text:"Unlock"})
+  ]));
+  var go=async function(){
+    var v=$("up").value;if(!v)return;
+    try{
+      var k=await derivePassKey(v,unb64(p.salt));
+      var pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(p.iv),additionalData:aad("personal",id)},k,unb64(p.ct));
+      nk=k;nsalt=unb64(p.salt);
+      editor(dec.decode(pt));st("Unlocked");
+    }catch(e){$("err").textContent="Wrong passcode.";$("up").select()}
+  };
+  $("unlock").onclick=go;$("up").onkeydown=function(e){if(e.key==="Enter")go()};$("up").focus();
+}
+
+async function open(){
+  if(!S)return;
+  if(scope==="team"&&!curTeamId){
+    $("bar").style.visibility="hidden";
+    $("main").replaceChildren(el("div",{class:"lock"},[
+      el("div",{style:"font-size:32px",text:"👥"}),
+      el("strong",{text:"No Team Selected"}),
+      el("p",{style:"margin-top:6px",text:(S.role==="admin"||S.role==="team_leader")?"Create a team using + Team above, or accept a team invite in 🔔.":"Ask a Team Leader or Admin to invite your @tag to a team."})
+    ]));
+    renderList();return;
+  }
+  if(scope==="team"&&!teamPass){teamPassScreen();renderList();return}
+  var id=decodeURIComponent(location.hash.slice(1)).toLowerCase();
+  if(!/^[a-z0-9-]{1,40}$/.test(id)||RESERVED.test(id)){id=rid();history.replaceState(null,"","#"+id)}
+  cur=id;nk=null;nsalt=null;$("idchip").value=id;
+  var d=await notesDB.get(noteKey(scope,id,curTeamId));
+  if(d){
+    try{
+      if(scope==="team"){
+        var tk=await derivePassKey(teamPass,unb64(d.salt));
+        var tp=await unsealWithKey(tk,d.iv,d.ct,"team",id);
+        editor(tp.text);st("Opened team note");
+      }else{
+        var p=await unsealWithKey(S.dek,d.iv,d.ct,"personal",id);
+        if(p.p===1)lockScreen(p);else{editor(p.text);st("Opened")}
+      }
+    }catch(e){
+      $("bar").style.visibility="hidden";
+      $("main").replaceChildren(el("div",{class:"lock"},[
+        el("strong",{text:"Can’t decrypt this notepad"}),
+        el("p",{text:scope==="team"?"Wrong Team Passphrase or damaged note.":"It is damaged or doesn’t belong to this profile."})
+      ]));
+    }
+  }else{editor("");st("New notepad · saved as you type")}
+  renderList();
+}
+
+async function renderList(){
+  var l=$("list");
+  var items=[];
+  if(listFilter==="all"||listFilter==="personal"){
+    var pPrefix=S.id+"|";
+    var pDs=await notesDB.find(pPrefix);
+    for(var i=0;i<pDs.length;i++){
+      var pid=pDs[i].id||pDs[i]._id.slice(pPrefix.length);
+      items.push({sc:"personal",id:pid,doc:pDs[i]});
+    }
+  }
+  if(listFilter==="all"||listFilter==="team"){
+    var tPrefix="team|";
+    var tDs=await notesDB.find(tPrefix);
+    for(var j=0;j<tDs.length;j++){
+      var tDoc=tDs[j];
+      var tid=tDoc.id||tDoc._id.slice(tPrefix.length);
+      var tTeamId=tDoc.teamId||null;
+      if(listFilter==="team"&&curTeamId&&tTeamId&&tTeamId!==curTeamId)continue;
+      items.push({sc:"team",id:tid,teamId:tTeamId,doc:tDoc});
+    }
+  }
+  if(!S)return;
+  l.replaceChildren();
+  if(!items.length){l.textContent="none yet";return}
+  for(var k=0;k<items.length;k++){
+    var it=items[k],lk="";
+    if(it.sc==="personal"){
+      try{lk=(await unsealWithKey(S.dek,it.doc.iv,it.doc.ct,"personal",it.id)).p===1?"🔒 ":""}catch(e){lk="⚠ "}
+    }
+    var teamLabel="Team";
+    if(it.sc==="team"&&it.teamId&&S.teams){
+      var tm=S.teams.find(function(t){return t.id===it.teamId});
+      if(tm)teamLabel=tm.name;
+    }
+    var badge=el("span",{class:"badge"+(it.sc==="team"?" team":""),text:it.sc==="team"?teamLabel:"Personal"});
+    var b=el("button",{type:"button"},[badge,document.createTextNode(lk+it.id)]);
+    if(it.id===cur&&it.sc===scope&&(it.sc==="personal"||!it.teamId||it.teamId===curTeamId))b.className="on";
+    b.onclick=(function(sc,x,tid){return async function(){
+      if(sc!==scope||(sc==="team"&&tid&&tid!==curTeamId)){
+        await save();scope=sc;
+        if(sc==="team"&&tid)curTeamId=tid;
+        $("tabPersonal").className=sc==="personal"?"on":"";
+        $("tabTeam").className=sc==="team"?"on":"";
+        updateTeamUI();
+        await syncFromServer();
+      }
+      if(location.hash==="#"+x)await open();
+      else location.hash=x;
+    }})(it.sc,it.id,it.teamId);
+    l.appendChild(b);
+  }
+}
+
+$("listFilterTabs").onclick=function(e){
+  var btn=e.target.closest("button[data-filter]");
+  if(!btn)return;
+  listFilter=btn.getAttribute("data-filter");
+  var btns=$("listFilterTabs").querySelectorAll("button");
+  for(var i=0;i<btns.length;i++)btns[i].className=btns[i]===btn?"on":"";
+  renderList();
+};
+
+/* ---- Controls ---- */
+$("tabPersonal").onclick=async function(){
+  if(scope==="personal")return;
+  await save();scope="personal";
+  $("tabPersonal").className="on";$("tabTeam").className="";
+  updateTeamUI();
+  await syncFromServer();await open();
+};
+$("tabTeam").onclick=async function(){
+  if(scope==="team")return;
+  await save();scope="team";
+  $("tabTeam").className="on";$("tabPersonal").className="";
+  updateTeamUI();
+  await syncFromServer();await open();
+};
+$("teamSelect").onchange=async function(){
+  await save();
+  curTeamId=$("teamSelect").value||null;
+  updateTeamUI();
+  await syncFromServer();await open();
+};
+$("teamLockBtn").onclick=function(){teamPass=null;open()};
+$("syncBtn").onclick=async function(){await Promise.all([loadTeams(),loadNotifications(),syncFromServer()]);await open()};
+$("new").onclick=function(){location.hash=rid()};
+$("go").onclick=function(){var v=clean($("name").value);if(!v||RESERVED.test(v)){$("name").value="";$("name").placeholder="Use letters, numbers, dashes";return}$("name").value="";location.hash=v};
+$("name").onkeydown=function(e){if(e.key==="Enter")$("go").click()};
+$("copy").onclick=function(){
+  var b=$("copy");
+  if(!navigator.clipboard||!navigator.clipboard.writeText){st("Clipboard unavailable");return}
+  navigator.clipboard.writeText(location.href).then(function(){b.textContent="Copied";setTimeout(function(){b.textContent="Copy link"},1200)},function(){st("Copy failed")});
+};
+$("setp").onclick=async function(){
+  var v=$("pass").value;if(!$("t")||scope==="team")return;
+  if(v.length<4){st("Passcode needs 4+ characters");return}
+  nsalt=rand(16);nk=await derivePassKey(v,nsalt);$("pass").value="";await save();bar();st("Passcode set.");
+};
+$("rmp").onclick=async function(){nk=null;nsalt=null;await save();bar();st("Passcode removed")};
+$("delBtn").onclick=async function(){
+  if(!S||!cur)return;
+  var k=noteKey(scope,cur,curTeamId);
+  await notesDB.del(k);
+  try{await api("/api/notes/"+encodeURIComponent(cur),{method:"DELETE"})}catch(e){}
+  location.hash=rid();
+};
+$("logout").onclick=lockApp;
+
+/* ---- Profile & @tag Modal ---- */
+function openProfileModal(){
+  if(!S)return;
+  var modal=$("adminModal");
+  modal.hidden=false;
+  var tagIn=el("input",{type:"text",placeholder:"Unique @tag (3–24 chars, a-z0-9_)",maxlength:"25",value:S.tag?("@"+S.tag):"",autocapitalize:"none",spellcheck:"false"});
+  var errBox=el("div",{class:"err"});
+  var saveBtn=el("button",{type:"button",class:"p",text:"Save @tag"});
+  var closeBtn=el("button",{type:"button",text:"Close"});
+  closeBtn.onclick=function(){modal.hidden=true;modal.replaceChildren()};
+  modal.onclick=function(e){if(e.target===modal)closeBtn.click()};
+  saveBtn.onclick=async function(){
+    errBox.textContent="";
+    var raw=tagIn.value.trim().replace(/^@/,"").toLowerCase();
+    if(!/^[a-z0-9_]{3,24}$/.test(raw)){errBox.textContent="Use 3–24 lowercase letters, numbers, or underscores.";return}
+    try{
+      var res=await api("/api/profile/tag",{method:"PATCH",body:JSON.stringify({tag:raw})});
+      S.tag=res.user&&res.user.tag?res.user.tag:raw;
+      updateWho();
+      closeBtn.click();
+      st("Updated @"+S.tag);
+    }catch(x){
+      errBox.textContent=x.message||"Failed to update @tag.";
+    }
+  };
+  tagIn.onkeydown=function(e){if(e.key==="Enter")saveBtn.click()};
+  modal.replaceChildren(el("div",{class:"admin-card"},[
+    el("div",{style:"display:flex;align-items:center;justify-content:space-between"},[
+      el("strong",{style:"font-size:16px",text:"Profile — "+S.id}),
+      closeBtn
+    ]),
+    el("div",{style:"font-size:14px;color:var(--mute)",text:"Role: "+S.role+(S.tag?" · Current: @"+S.tag:" · No @tag set")}),
+    el("div",{class:"admin-form"},[tagIn,saveBtn]),
+    errBox
+  ]));
+  tagIn.focus();
+}
+$("who").onclick=openProfileModal;
+
+/* ---- Notifications Modal ---- */
+async function openNotificationsModal(){
+  if(!S)return;
+  var modal=$("adminModal");
+  modal.hidden=false;
+  var listBox=el("div",{style:"display:flex;flex-direction:column;gap:8px"});
+  var errBox=el("div",{class:"err"});
+  var closeBtn=el("button",{type:"button",text:"Close"});
+  closeBtn.onclick=function(){modal.hidden=true;modal.replaceChildren()};
+  modal.onclick=function(e){if(e.target===modal)closeBtn.click()};
+
+  async function renderNotifs(){
+    listBox.replaceChildren(el("div",{style:"color:var(--mute);font-size:14px",text:"Loading…"}));
+    await loadNotifications();
+    var items=S.notifications||[];
+    listBox.replaceChildren();
+    if(!items.length){
+      listBox.appendChild(el("div",{style:"color:var(--mute);font-size:14px",text:"No pending team invites."}));
+      return;
+    }
+    items.forEach(function(n){
+      var accBtn=el("button",{type:"button",class:"p",text:"Accept"});
+      var decBtn=el("button",{type:"button",text:"Decline"});
+      var respond=async function(action){
+        errBox.textContent="";
+        try{
+          await api("/api/notifications/"+encodeURIComponent(n.id)+"/respond",{method:"POST",body:JSON.stringify({action:action})});
+          if(action==="accept"){
+            await loadTeams();
+            if(n.teamId)curTeamId=n.teamId;
+            updateTeamUI();
+          }
+          await renderNotifs();
+          st(action==="accept"?"Joined team "+n.teamName:"Declined invite");
+        }catch(x){
+          errBox.textContent=x.message||"Failed to respond.";
+        }
+      };
+      accBtn.onclick=function(){respond("accept")};
+      decBtn.onclick=function(){respond("decline")};
+      listBox.appendChild(el("div",{class:"admin-row"},[
+        el("div",{},[
+          el("strong",{text:n.teamName||"Team"}),
+          el("div",{style:"font-size:12px;color:var(--mute)",text:"Invited by "+(n.fromUsername||"")+(n.fromTag?" (@"+n.fromTag+")":"")})
+        ]),
+        el("div",{style:"display:flex;gap:6px"},[accBtn,decBtn])
+      ]));
+    });
+  }
+  modal.replaceChildren(el("div",{class:"admin-card"},[
+    el("div",{style:"display:flex;align-items:center;justify-content:space-between"},[
+      el("strong",{style:"font-size:16px",text:"Notifications"}),
+      closeBtn
+    ]),
+    errBox,
+    listBox
+  ]));
+  renderNotifs();
+}
+$("notifBtn").onclick=openNotificationsModal;
+
+/* ---- Create Team & Invite Modals ---- */
+function openCreateTeamModal(){
+  if(!S||(S.role!=="admin"&&S.role!=="team_leader"))return;
+  var modal=$("adminModal");
+  modal.hidden=false;
+  var nameIn=el("input",{type:"text",placeholder:"Team name",maxlength:"40"});
+  var errBox=el("div",{class:"err"});
+  var createBtn=el("button",{type:"button",class:"p",text:"Create Team"});
+  var closeBtn=el("button",{type:"button",text:"Close"});
+  closeBtn.onclick=function(){modal.hidden=true;modal.replaceChildren()};
+  modal.onclick=function(e){if(e.target===modal)closeBtn.click()};
+  createBtn.onclick=async function(){
+    errBox.textContent="";
+    var name=nameIn.value.trim();
+    if(!name){errBox.textContent="Enter a team name.";return}
+    try{
+      var res=await api("/api/teams",{method:"POST",body:JSON.stringify({name:name})});
+      await loadTeams();
+      if(res.team&&res.team.id)curTeamId=res.team.id;
+      if(scope!=="team"){
+        await save();scope="team";
+        $("tabTeam").className="on";$("tabPersonal").className="";
+      }
+      updateTeamUI();
+      closeBtn.click();
+      await syncFromServer();await open();
+      st("Created team "+name);
+    }catch(x){
+      errBox.textContent=x.message||"Failed to create team.";
+    }
+  };
+  nameIn.onkeydown=function(e){if(e.key==="Enter")createBtn.click()};
+  modal.replaceChildren(el("div",{class:"admin-card"},[
+    el("div",{style:"display:flex;align-items:center;justify-content:space-between"},[
+      el("strong",{style:"font-size:16px",text:"Create Team"}),
+      closeBtn
+    ]),
+    el("div",{class:"admin-form"},[nameIn,createBtn]),
+    errBox
+  ]));
+  nameIn.focus();
+}
+$("createTeamBtn").onclick=openCreateTeamModal;
+
+function openInviteModal(){
+  if(!S||!curTeamId)return;
+  var modal=$("adminModal");
+  modal.hidden=false;
+  var curTeam=(S.teams||[]).find(function(t){return t.id===curTeamId});
+  var tagIn=el("input",{type:"text",placeholder:"Invite by @tag",maxlength:"25",autocapitalize:"none",spellcheck:"false"});
+  var errBox=el("div",{class:"err"});
+  var invBtn=el("button",{type:"button",class:"p",text:"Send Invite"});
+  var closeBtn=el("button",{type:"button",text:"Close"});
+  closeBtn.onclick=function(){modal.hidden=true;modal.replaceChildren()};
+  modal.onclick=function(e){if(e.target===modal)closeBtn.click()};
+  invBtn.onclick=async function(){
+    errBox.textContent="";
+    var raw=tagIn.value.trim().replace(/^@/,"").toLowerCase();
+    if(!raw){errBox.textContent="Enter a @tag.";return}
+    try{
+      await api("/api/teams/"+encodeURIComponent(curTeamId)+"/invite",{method:"POST",body:JSON.stringify({tag:raw})});
+      closeBtn.click();
+      st("Invited @"+raw);
+    }catch(x){
+      errBox.textContent=x.message||"Failed to send invite.";
+    }
+  };
+  tagIn.onkeydown=function(e){if(e.key==="Enter")invBtn.click()};
+  modal.replaceChildren(el("div",{class:"admin-card"},[
+    el("div",{style:"display:flex;align-items:center;justify-content:space-between"},[
+      el("strong",{style:"font-size:16px",text:"Invite to "+(curTeam?curTeam.name:"Team")}),
+      closeBtn
+    ]),
+    el("div",{class:"admin-form"},[tagIn,invBtn]),
+    errBox
+  ]));
+  tagIn.focus();
+}
+$("inviteTeamBtn").onclick=openInviteModal;
+
+/* ---- Admin Panel ---- */
+async function openAdminPanel(){
+  if(!S||S.role!=="admin")return;
+  var modal=$("adminModal");
+  modal.hidden=false;
+  var statsBox=el("div",{style:"font-size:13px;color:var(--mute)"});
+  var listBox=el("div",{style:"display:flex;flex-direction:column;gap:8px"});
+  var errBox=el("div",{class:"err"});
+  var uIn=el("input",{type:"text",placeholder:"Username (3–24 chars)",maxlength:"24",autocapitalize:"none",spellcheck:"false"});
+  var pIn=el("input",{type:"password",placeholder:"Password (8+ chars)",autocomplete:"new-password"});
+  var rSel=el("select",{},[
+    el("option",{value:"user",text:"user"}),
+    el("option",{value:"team_leader",text:"team_leader"})
+  ]);
+  var addBtn=el("button",{type:"button",class:"p",text:"Add user"});
+  var closeBtn=el("button",{type:"button",text:"Close"});
+  closeBtn.onclick=function(){modal.hidden=true;modal.replaceChildren()};
+  modal.onclick=function(e){if(e.target===modal)closeBtn.click()};
+
+  async function loadUsers(){
+    listBox.replaceChildren(el("div",{style:"color:var(--mute);font-size:14px",text:"Loading dashboard…"}));
+    try{
+      var data=await api("/api/admin/dashboard",{method:"GET"});
+      var users=data.users||[];
+      var teams=data.teams||[];
+      var activeCount=users.filter(function(u){return u.active}).length;
+      statsBox.textContent="Registered: "+users.length+" · Active: "+activeCount+" · Teams: "+teams.length;
+      listBox.replaceChildren();
+      if(!users.length){listBox.appendChild(el("div",{text:"No users found."}));return}
+      users.forEach(function(u){
+        var isSelf=u.username===S.id;
+        var btns=[];
+        if(u.role!=="admin"){
+          var nextRole=u.role==="team_leader"?"user":"team_leader";
+          var roleBtn=el("button",{type:"button",text:u.role==="team_leader"?"Demote":"Make Leader"});
+          roleBtn.onclick=async function(){
+            errBox.textContent="";
+            try{
+              await api("/api/admin/users/"+encodeURIComponent(u.id)+"/role",{method:"PATCH",body:JSON.stringify({role:nextRole})});
+              await loadUsers();
+            }catch(x){errBox.textContent=x.message||"Failed to update role."}
+          };
+          btns.push(roleBtn);
+        }
+        var rmBtn=el("button",{type:"button",text:"Remove"});
+        if(isSelf)rmBtn.disabled=true;
+        rmBtn.onclick=async function(){
+          if(isSelf)return;
+          if(!confirm("Remove user "+u.username+"? This deletes their personal notes."))return;
+          errBox.textContent="";
+          try{
+            await api("/api/admin/users/"+encodeURIComponent(u.id),{method:"DELETE"});
+            await loadUsers();
+          }catch(x){errBox.textContent=x.message||"Failed to remove user."}
+        };
+        btns.push(rmBtn);
+        var teamNames=(u.teams||[]).map(function(t){return t.name}).join(", ");
+        listBox.appendChild(el("div",{class:"admin-row"},[
+          el("div",{},[
+            el("strong",{text:u.username}),
+            u.tag?el("span",{style:"margin-left:6px;color:var(--mute);font-size:13px",text:"@"+u.tag}):null,
+            el("span",{class:"badge"+(u.role==="admin"||u.role==="team_leader"?" team":""),style:"margin-left:8px",text:u.role}),
+            el("span",{class:"badge "+(u.active?"active":"inactive"),text:u.active?"active":"inactive"}),
+            teamNames?el("div",{style:"font-size:12px;color:var(--mute);margin-top:2px",text:"Teams: "+teamNames}):null
+          ]),
+          el("div",{style:"display:flex;gap:6px;flex-shrink:0"},btns)
+        ]));
+      });
+    }catch(x){
+      listBox.replaceChildren();
+      errBox.textContent=x.message||"Failed to load dashboard.";
+    }
+  }
+
+  addBtn.onclick=async function(){
+    var raw=uIn.value.trim().toLowerCase(),p=pIn.value,role=rSel.value;
+    if(!/^[a-z0-9._-]{3,24}$/.test(raw)){errBox.textContent="Use 3–24 letters, numbers, dot, dash or underscore.";return}
+    if(p.length<8){errBox.textContent="Password needs 8+ characters.";return}
+    errBox.textContent="Deriving keys…";
+    addBtn.disabled=true;
+    try{
+      var authVerifier=await deriveAuthVerifier(raw,p);
+      var encSalt=b64(rand(16));
+      await api("/api/admin/users",{method:"POST",body:JSON.stringify({username:raw,authVerifier:authVerifier,encSalt:encSalt,role:role})});
+      uIn.value="";pIn.value="";rSel.value="user";errBox.textContent="";
+      await loadUsers();
+    }catch(x){
+      errBox.textContent=x.message||"Failed to add user.";
+    }finally{
+      addBtn.disabled=false;
+    }
+  };
+
+  modal.replaceChildren(el("div",{class:"admin-card"},[
+    el("div",{style:"display:flex;align-items:center;justify-content:space-between"},[
+      el("strong",{style:"font-size:16px",text:"Admin — Dashboard"}),
+      closeBtn
+    ]),
+    statsBox,
+    errBox,
+    el("div",{class:"admin-form"},[uIn,pIn,rSel,addBtn]),
+    listBox
+  ]));
+  await loadUsers();
+}
+$("adminBtn").onclick=openAdminPanel;
+
+async function rename(){
+  var elChip=$("idchip"),v=clean(elChip.value);
+  if(!S||!$("t")||!v||RESERVED.test(v)||v===cur){elChip.value=cur||"";return}
+  clearTimeout(timer);
+  if(await notesDB.get(noteKey(scope,v))){location.hash=v;return}
+  await save();
+  cur=v;history.replaceState(null,"","#"+v);elChip.value=v;
+  await save();
+  st("Renamed to "+v);
+}
+$("idchip").onchange=rename;
+$("idchip").onfocus=function(){this.select()};
+$("idchip").onkeydown=function(e){if(e.key==="Enter")this.blur();if(e.key==="Escape"){this.value=cur;this.blur()}};
+window.addEventListener("hashchange",async function(){if(!S)return;clearTimeout(timer);await save();open()});
+
+/* ---- Search ---- */
+var sq=0,stm=null;
+function hideRes(){$("res").hidden=true}
+async function search(){
+  var my=++sq,q=$("name").value.trim().toLowerCase(),box=$("res");
+  if(!S||!q){hideRes();return}
+  var prefix=scope==="team"?"team|":(S.id+"|");
+  var words=q.split(/\s+/).filter(Boolean).slice(0,6),ds=await notesDB.find(prefix),out=[];
+  for(var i=0;i<ds.length;i++){
+    var id=ds[i].id||ds[i]._id.slice(prefix.length),text="",lk=false;
+    try{
+      if(scope==="team"){
+        if(!teamPass)continue;
+        var tk=await derivePassKey(teamPass,unb64(ds[i].salt));
+        text=(await unsealWithKey(tk,ds[i].iv,ds[i].ct,"team",id)).text;
+      }else{
+        var p=await unsealWithKey(S.dek,ds[i].iv,ds[i].ct,"personal",id);
+        if(p.p===1)lk=true;else text=p.text;
+      }
+    }catch(e){continue}
+    var low=text.toLowerCase(),hay=id+" "+low,score=0,first=-1;
+    words.forEach(function(w){if(hay.indexOf(w)>=0){score++;var tx=low.indexOf(w);if(first<0&&tx>=0)first=tx}});
+    if(score)out.push({id:id,lk:lk,score:score,upd:ds[i].updated,snip:lk?"Protected notepad":(first>=0?text.slice(Math.max(0,first-20),first+60):text.slice(0,60)).replace(/\s+/g," ")});
+  }
+  if(my!==sq||!S)return;
+  out.sort(function(a,b){return b.score-a.score||b.upd-a.upd});
+  box.replaceChildren();
+  if(!out.length){box.appendChild(el("div",{style:"padding:10px 12px;color:var(--mute);font-size:14px",text:"No matching notes. Press Enter to create one."}))}
+  out.slice(0,8).forEach(function(r){
+    var b=el("button",{type:"button"},[el("span",{text:(r.lk?"🔒 ":"")+r.id}),el("small",{text:r.snip||"(empty)"})]);
+    b.onclick=function(){$("name").value="";hideRes();location.hash=r.id};
+    box.appendChild(b);
+  });
+  box.hidden=false;
+}
+$("name").addEventListener("input",function(){clearTimeout(stm);stm=setTimeout(search,150)});
+$("name").addEventListener("focus",search);
+$("name").addEventListener("keydown",function(e){if(e.key==="Escape")hideRes()});
+$("go").addEventListener("click",hideRes);
+document.addEventListener("click",function(e){if(!e.target.closest(".srch"))hideRes()});
+
+/* ---- Start ---- */
+(async function(){
+  try{
+    var n=await openDB("np_notes_v2",["notes"]);
+    notesDB=coll(n,"notes");
+    showAuth();
+  }catch(e){
+    $("authbox").replaceChildren(el("strong",{text:"Storage isn’t available"}),el("p",{style:"margin-top:8px",text:"This browser blocks local storage here."}));
+  }
+})();
+})();
+</script>
+</body>
+</html>
